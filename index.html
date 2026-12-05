@@ -11,11 +11,11 @@ const SEC={clients:'العملاء',surveys:'المعاينات',estimates:'ال
 const can=k=>U.admin||!!(U.perms.clients||{})[k];
 async function api(a,x={}){const r=await(await fetch(API,{method:'POST',body:JSON.stringify({a,token:T,...x})})).json();if(!r.ok){if(r.error=='LOGIN')logout();throw Error(r.error)}return r.data}
 const fail=e=>{if(e.message!='LOGIN')alert(e.message=='Failed to fetch'||e.message=='Load failed'?'مفيش اتصال بالسيرفر':e.message)};
-function logout(){T='';U=null;C=[];home.done=0;delete localStorage.vxt;login()}
+function logout(){T='';U=null;C=[];window.homeDone=0;delete localStorage.vxt;login()}
 function login(){$('#nav').innerHTML='';$('#m').innerHTML='<form id="f"><input name="n" placeholder="اسم المستخدم" autocapitalize="off" required><input name="p" type="password" placeholder="الباسورد" required><button class="p">دخول</button></form>';
 $('#f').onsubmit=async e=>{e.preventDefault();const f=e.target;try{const d=await api('login',{name:f.n.value.trim(),pass:f.p.value});T=localStorage.vxt=d.token;U=d.user;home()}catch(x){fail(x)}}}
-async function load(){$('#m').textContent='جاري التحميل…';try{const d=await api('list');U=d.user;C=d.clients;home.done=1;home()}catch(x){fail(x);if(T)$('#m').innerHTML='<p>'+esc(x.message)+'</p><button onclick="load()">حاول تاني</button><button onclick="logout()">خروج</button>'}}
-function home(){if(!C.length&&!home.done){home.done=1;return load()}
+async function load(){$('#m').textContent='جاري التحميل…';try{const d=await api('list');U=d.user;C=d.clients;window.homeDone=1;home()}catch(x){fail(x);if(T)$('#m').innerHTML='<p>'+esc(x.message)+'</p><button onclick="load()">حاول تاني</button><button onclick="logout()">خروج</button>'}}
+function home(){if(!C.length&&!window.homeDone){window.homeDone=1;return load()}
 $('#nav').innerHTML=(ok('cards','v')||ok('collections','v')?'<button onclick="boardPage()">صيانات الشهر</button> ':'')+(ok('estimates','v')||ok('contracts','v')||ok('invoices','v')?'<button onclick="docsPage()">المقايسات والعقود</button> ':'')+(sp('v')?'<button onclick="surveys()">المعاينات</button> ':'')+(U.admin?'<button onclick="users()">المستخدمين</button> ':'')+'<button onclick="logout()">خروج</button>';
 $('#m').innerHTML=(can('e')?'<button class="p" onclick="edit()">عميل جديد</button>':'')+'<input id="q" placeholder="بحث بالكود أو الاسم أو التليفون أو المنطقة"><div id="l"></div>';
 $('#q').oninput=list;list()}
@@ -247,7 +247,7 @@ if(U.admin&&!$('#del')){bar.insertAdjacentHTML('beforeend','<button id="del">ح�
 const V0=view,E0=estView,O0=offerView;view=id=>{V0(id);docTools(id)};estView=id=>{E0(id);docTools(id)};offerView=id=>{O0(id);docTools(id)};
 
 function card(c,v,back){const fault=v.status=='عطل',title=fault?'تقرير عطل مصعد':'كارت متابعة صيانة',paid=(c.receipts||[]).filter(r=>r.status!='ملغي');
-const rows=[['التاريخ',v.date],['العميل',c.name],['الكود',c.code],['العنوان',c.address],['الفني',v.tech],[fault?'وصف العطل':'ملاحظات الفني',v.note||'—'],...paid.map(r=>['وصل تحصيل '+r.no,(r.amount?r.amount+' جنيه ':'')+(r.ref?'| رقم '+r.ref:'')]),['أُعدّ بواسطة',v.by]];
+const rows=[['التاريخ',v.date],['العميل',c.name],['الكود',c.code],['العنوان',c.address],['الفني',v.tech],[fault?'وصف العطل':'ملاحظات الفني',v.note||'—'],...paid.map(r=>['وصل تحصيل '+r.no,(r.amount?r.amount+' جنيه ':'')+(r.ref?'| رقم '+r.ref:'')]),...(v.fixDate?[['تقرير الإصلاح',v.fix],['فني الإصلاح',v.fixTech],['تاريخ الإصلاح',v.fixDate]]:[]),['أُعدّ بواسطة',v.by]];
 const text=['شركة فيتريكس للمصاعد',title,...rows.map(r=>r[0]+': '+r[1])].join('\n'),k=C.find(x=>x.code==c.code),p=((k&&k.phones||'').match(/\d{8,}/)||[''])[0];
 $('#m').innerHTML=`<div class="np"><button id="bk">رجوع</button><div class="r"><a class="btn" target="_blank" href="https://wa.me/${p.replace(/^0/,'20')}?text=${encodeURIComponent(text)}">واتساب</a><button onclick="print()">PDF</button><button id="img">صورة</button></div>${may('مقايسة','e')?'<button class="p" id="me">اعمل مقايسة</button>':''}</div><div id="doc"><div class="hd"><img src="${$('header img').src}"><b>شركة فيتريكس للمصاعد<br>Vitrix Elevators</b></div><h2>${title}</h2><table>${rows.map(r=>`<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table><footer>01068213226 - 01042935977 | vitrixelevators@gmail.com<br>برج 4 - عمارات العبور - صلاح سالم - مصر الجديدة</footer></div>`;
 $('#bk').onclick=back;$('#img').onclick=()=>shareImage(title,rows);
@@ -272,5 +272,27 @@ view=id=>D.find(y=>y.id==id).kind==INV?invView(id):V1(id);
 estView=id=>{E1(id);const d=D.find(y=>y.id==id);if(may(INV,'e')&&d.status!='ملغي'){$('.np').insertAdjacentHTML('beforeend','<button id="mi">اعمل فاتورة</button>');$('#mi').onclick=()=>{const x=JSON.parse(d.data),l=x.items.map(i=>`${i.name.replace(/=/g,' ')} = ${i.qty} = ${i.price}`);if(x.labor)l.push('المصنعية = 1 = '+x.labor);if(x.off)l.push('خصم = 1 = -'+x.off);invForm({client:d.client,address:x.address,lines:l.join('\n')})}}};
 docTools=id=>{const d=D.find(y=>y.id==id);if(d&&d.kind!=INV)T1(id)};
 home=()=>{H1();const n=$('#q')&&warAlerts().length;if(n)$('#q').insertAdjacentHTML('beforebegin',`<button onclick="warPage()">⚠️ تنبيهات ضمان المصاعد (${n})</button>`)};
+
+function delBtn(label,run){const bar=$('.np')||$('#m');if($('#del'))return;const b=document.createElement('button');b.id='del';b.textContent=label;bar.appendChild(b);b.onclick=async()=>{if(!confirm(label+'؟ مش هيرجع.'))return;try{await run()}catch(e){fail(e)}}}
+function repairForm(c,v,back){$('#m').innerHTML=`<button id="bk">رجوع</button><h3>إصلاح عطل: ${esc(c.name)}</h3><div class="i">${esc(v.date)}<br>${esc(v.note)}</div><form id="f">${inp('tech','الفني اللي صلّح',v.tech)}<label>تقرير الإصلاح<textarea name="fix" required></textarea></label><button class="p">تم الإصلاح</button></form>`;
+$('#bk').onclick=back;$('#f').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('.p');b.disabled=true;try{const r=await api('b_fix',{id:v.id,...Object.fromEntries(new FormData(e.target))});Object.assign(v,r);card(c,v,back)}catch(x){fail(x);b.disabled=false}}}
+const card0=card;
+card=(c,v,back)=>{card0(c,v,back);if(v.status=='عطل'&&!v.fixDate&&ok('cards','e')){$('.np').insertAdjacentHTML('beforeend','<button class="p" id="fx">تم الإصلاح</button>');$('#fx').onclick=()=>repairForm(c,v,back)}
+if(U.admin)delBtn(v.status=='عطل'?'حذف العطل':'حذف الزيارة',async()=>{await api('x_delete',{type:'visit',id:v.id});home()})};
+async function faultsPage(){let L;try{L=await api('b_faults')}catch(e){return fail(e)}
+$('#m').innerHTML='<button onclick="home()">رجوع</button>'+(L.map((v,i)=>`<div class="i" data-i="${i}"><b>🔴 ${esc(v.name)}</b><br>${esc(v.date)} - ${esc(v.tech)}<br>${esc(v.note)}</div>`).join('')||'<p>مفيش أعطال مفتوحة.</p>');
+document.querySelectorAll('[data-i]').forEach(d=>d.onclick=()=>card(L[d.dataset.i],L[d.dataset.i],faultsPage))}
+const faultHtml=v=>v.status=='عطل'?`<b>${v.fixDate?'✅':'🔴'} عطل ${esc(v.date)}</b> - ${esc(v.tech)}<br>المشكلة: ${esc(v.note)}${v.fixDate?`<br>الإصلاح (${esc(v.fixDate)} - ${esc(v.fixTech)}): ${esc(v.fix)}`:''}`:`زيارة ${esc(v.date)} - ${esc(v.tech)}${v.note?'<br>'+esc(v.note):''}`;
+clientVisits=async code=>{if(!ok('cards','v'))return;try{const L=(await api('b_hist',{code})).reverse(),c=C.find(x=>x.code==code);L.forEach(v=>{const d=document.createElement('div');d.className='i';d.innerHTML=faultHtml(v);d.onclick=()=>card(c,v,()=>show(code));$('#m').appendChild(d)})}catch(e){}};
+const VF=visitForm;
+visitForm=async(code,tab,fault)=>{VF(code,tab,fault);if(!fault)return;try{const L=(await api('b_hist',{code})).filter(v=>v.status=='عطل').reverse();$('#m').insertAdjacentHTML('beforeend','<h4>أعطال العميل السابقة</h4>'+(L.map(v=>`<div class="i">${faultHtml(v)}</div>`).join('')||'<p>مفيش.</p>'))}catch(e){}};
+const RC=receipt;
+receipt=(c,id,tab)=>{RC(c,id,tab);if(U.admin)delBtn('حذف الوصل (المبلغ يرجع مستحق)',async()=>{await api('x_delete',{type:'receipt',id});boardPage(B.month,tab)})};
+const IV=invView;
+invView=id=>{IV(id);if(U.admin)delBtn('حذف الفاتورة',async()=>{await api('d_delete',{id});docsPage()})};
+const SF=sform;
+sform=(id,type)=>{SF(id,type);if(U.admin&&S.some(x=>x.id==id))delBtn('حذف المعاينة',async()=>{await api('x_delete',{type:'survey',id});S=S.filter(x=>x.id!=id);localStorage.vxs=JSON.stringify(S);setQ(Q().filter(x=>x.id!=id));slist()})};
+const H2=home;
+home=async()=>{H2();if(!$('#q')||!ok('cards','v'))return;try{const n=(await api('b_faults')).length,q=$('#q');if(n&&q&&!$('#flt'))q.insertAdjacentHTML('beforebegin',`<button id="flt" onclick="faultsPage()">🔴 أعطال مفتوحة (${n})</button>`)}catch(e){}};
 T?load():login();
 </script></body></html>
