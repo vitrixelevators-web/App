@@ -486,9 +486,9 @@ const norm=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf
 let SS=[],DD=[];
 home=()=>{if(!C.length&&!window.homeDone){window.homeDone=1;return load()}
 $('#nav').innerHTML=(ok('cards','v')||ok('collections','v')?'<button onclick="boardPage()">صيانات الشهر</button> ':'')+(ok('estimates','v')||ok('contracts','v')||ok('invoices','v')?'<button onclick="docsPage()">المقايسات والعقود</button> ':'')+(sp('v')?'<button onclick="surveys()">المعاينات</button> ':'')+(U.admin?'<button onclick="users()">المستخدمين</button> ':'')+'<button onclick="logout()">خروج</button>';
-$('#m').innerHTML=`<input id="q" type="search" placeholder="🔍 اكتب الاسم أو التليفون أو الكود"><div id="l"></div>${can('e')?'<button class="p" onclick="edit()">عميل جديد</button>':''}<button id="sum">📊 ملخص النهارده</button><div id="dash"></div>`;
+$('#m').innerHTML=`<input id="q" type="search" placeholder="🔍 اكتب الاسم أو التليفون أو الكود"><div id="l"></div><div id="fu"></div>${can('e')?'<button class="p" onclick="edit()">عميل جديد</button>':''}<button id="sum">📊 ملخص النهارده</button><div id="dash"></div>`;
 $('#q').oninput=find;$('#sum').onclick=e=>{e.target.remove();loadDash()};
-Promise.allSettled([sp('v')?api('s_list'):[],ok('estimates','v')&&ok('estimates','m')?api('d_list'):[]]).then(([a,b])=>{SS=a.value||[];DD=b.value||[];if($('#q'))find()})};
+Promise.allSettled([sp('v')?api('s_list'):[],ok('estimates','v')&&ok('estimates','m')?api('d_list'):[]]).then(([a,b])=>{SS=a.value||[];DD=b.value||[];if($('#q')){find();alerts()}});alerts()};
 function find(){const q=norm($('#q').value),box=$('#l');if(q.length<2){box.innerHTML='';return}
 const hit=(...a)=>norm(a.join(' ')).includes(q),nums=s=>norm(s).match(/\d{8,}/g)||[],R=[];
 C.filter(c=>hit(c.code,c.name,c.phones)).forEach(c=>R.push({t:c.name,s:c.code+' | '+c.status,f:()=>show(c.code)}));
@@ -502,9 +502,9 @@ m.onchange=async()=>{const st=m.value;if(!STG.includes(st)||!confirm('تنقل �
 try{const c=await api('save',{client:{name:s.name,phones:s.phones,address:s.address,location:s.location,status:st,billing:st=='ضمان'?'ضمان':'شهري',wMonths:12}});C.push(c);
 await api('s_save',{survey:{...s,clientCode:c.code},force:true});s.clientCode=c.code;show(c.code)}catch(x){fail(x);m.disabled=false}}}
 function actions(code){const h=$('#m h2'),c=C.find(x=>x.code==code);if(!h)return;
-h.insertAdjacentHTML('afterend',(U.admin?`<label>حالة العميل${sel('st',c.status,STG)}</label>`:'')+(ok('cards','e')?'<button class="p" id="rn">📝 تقرير متابعة جديد</button><button id="re">✏️ تعديل آخر تقرير</button>':''));
+h.insertAdjacentHTML('afterend',(U.admin?`<label>حالة العميل${sel('st',c.status,stages(c))}</label>`:'')+(ok('cards','e')?'<button class="p" id="rn">📝 تقرير متابعة جديد</button><button id="re">✏️ تعديل آخر تقرير</button>':''));
 const m=$('[name=st]');if(m)m.onchange=async()=>{const st=m.value,today=new Date().toLocaleDateString('en-CA');if(!confirm('تغير الحالة إلى '+st+'؟')){m.value=c.status;return}
-const n={...c,status:st};if(st=='صيانة'){if(!n.mStart)n.mStart=today;if(n.billing=='ضمان')n.billing='شهري'}if(st=='ضمان'){if(!n.wStart)n.wStart=today;n.billing='ضمان'}
+const n={...c,status:st};if(!LEAD.includes(st))n.follow='';if(st=='صيانة'){if(!n.mStart)n.mStart=today;if(n.billing=='ضمان')n.billing='شهري'}if(st=='ضمان'){if(!n.wStart)n.wStart=today;n.billing='ضمان'}
 try{Object.assign(c,await api('save',{client:n,force:true}));show(code)}catch(x){fail(x);m.value=c.status}};
 if($('#rn'))$('#rn').onclick=()=>report(code);
 if($('#re'))$('#re').onclick=async()=>{try{const v=(await api('b_hist',{code})).filter(v=>v.status!='عطل').pop();v?report(code,v):alert('مفيش تقرير قديم')}catch(x){fail(x)}}}
@@ -512,5 +512,44 @@ async function report(code,v){let L=[];try{L=await api('l_list',{code})}catch(e)
 $('#m').innerHTML=`<button id="bk">رجوع</button><h3>${v?'تعديل تقرير '+esc(v.date):'تقرير متابعة جديد'}</h3><form id="f">${!v&&L.length?`<label>الأسانسير<select name="lift">${L.map(l=>`<option value="${esc(l.id)}">${esc(l.label)}</option>`).join('')}</select></label>`:''}${inp('tech','اسم اللي عمل الصيانة',v?v.tech:'')}<label>ملاحظات التقرير<textarea name="note" rows="6" required>${esc(v?v.note:'')}</textarea></label><button class="p">حفظ</button></form>`;
 $('#bk').onclick=()=>show(code);$('#f').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('.p');b.disabled=true;try{await api('r_save',{code,id:v?v.id:'',...Object.fromEntries(new FormData(e.target))});show(code)}catch(x){fail(x);b.disabled=false}}}
 const SH1=show;show=code=>{SH1(code);actions(code)};
+const LEAD=['معاينة','متابعة','تركيب'];
+const INST={'تركيب':[['stops','عدد الوقفات'],['width','عرض البير (سم)'],['depth','عمق البير (سم)'],['pit','عمق الحفرة (سم)'],['head','ارتفاع آخر دور (سم)'],['door','نوع الأبواب'],['power','الكهربا المتاحة / إنفرتر'],['place','داخلي ولا خارجي']],
+'صيانة':[['count','عدد المصاعد'],['stops','عدد الوقفات'],['machine','نوع الماكينة'],['offer','سعر الصيانة المعروض']]};
+const day=(n=0,d)=>{const x=d?new Date(d+'T12:00:00'):new Date();x.setDate(x.getDate()+n);return x.toLocaleDateString('en-CA')};
+const stages=c=>c.ctype=='صيانة'?['متابعة','صيانة','متوقف','ملغي']:c.ctype=='تركيب'?['معاينة','متابعة','تركيب','ضمان','صيانة','متوقف','ملغي']:STG;
+const ED=edit;
+edit=(code,pre,after)=>{const c=C.find(x=>x.code==code);
+if(!code&&!pre){$('#m').innerHTML='<button onclick="home()">رجوع</button><h3>عميل جديد</h3><button class="p" data-n="صيانة">🛠 عميل صيانة</button><button class="p" data-n="تركيب">🏗 عميل تركيب</button>';document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>leadForm(b.dataset.n));return}
+if(c&&LEAD.includes(c.status))return leadForm(c.ctype||'تركيب',c);return ED(code,pre,after)};
+function leadForm(type,c){let d={};try{d=JSON.parse(c?.inst||'{}')}catch(e){}
+$('#m').innerHTML=`<button id="bk">رجوع</button><h3>${type=='تركيب'?'معاينة / عميل تركيب':'عميل صيانة'}</h3><form id="f">${inp('name','اسم العميل',c?.name)+inp('phones','أرقام التليفون',c?.phones)+inp('address','العنوان',c?.address)+inp('location','لينك اللوكيشن',c?.location,'url')+INST[type].map(([k,l])=>inp('i_'+k,l,d[k])).join('')}<label>ملاحظات<textarea name="notes">${esc(c?.notes)}</textarea></label>${inp('follow','ميعاد المتابعة',c?c.follow:day(2),'date')}<button class="p">حفظ</button></form>`;
+$('#bk').onclick=()=>c?show(c.code):home();
+$('#f').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('.p');b.disabled=true;
+const o=Object.fromEntries(new FormData(e.target)),inst={};Object.keys(o).filter(k=>k.startsWith('i_')).forEach(k=>{inst[k.slice(2)]=o[k];delete o[k]});
+o.phones=o.phones.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const client={...o,inst:JSON.stringify(inst),ctype:type,code:c?.code||'',status:c?.status||(type=='تركيب'?'معاينة':'متابعة')};
+if(!c)client.billing='شهري';
+const save=async force=>{try{const r=await api('save',{client,force});c?Object.assign(c,r):C.push(r);alert('اتحفظ - الكود '+r.code);show(r.code)}catch(x){if(x.message.startsWith('DUP:')){if(confirm('الرقم متسجل عند '+x.message.slice(4)+'. تسجله برضه؟'))return save(true)}else fail(x);b.disabled=false}};save()}}
+const tel=p=>(String(p).match(/\d{8,}/)||[''])[0];
+const contact=p=>tel(p)?`<div class="r"><a class="btn" href="tel:${tel(p)}">📞 اتصال</a><a class="btn" target="_blank" href="https://wa.me/${tel(p).replace(/^0/,'20')}">واتساب</a></div>`:'';
+function alerts(){const box=$('#fu');if(!box)return;
+const mine=o=>U.admin||!o||o==U.name;
+const A=C.filter(c=>c.follow&&c.status!='ملغي'&&mine(c.owner)).map(c=>({t:c.name,s:c.code+' | '+c.status,d:c.follow,p:c.phones,f:()=>show(c.code)}))
+.concat(SS.filter(s=>s.follow&&!s.clientCode&&OPEN.includes(s.status)&&mine(s.by)).map(s=>({t:s.name,s:'معاينة قديمة',d:s.follow.slice(0,10),p:s.phones,f:()=>surveyCard(s)}))).sort((a,b)=>a.d.localeCompare(b.d));
+const now=A.filter(a=>a.d<=day(2)&&a.d>=day(-5)),late=A.filter(a=>a.d<day(-5)),all=[...now,...late];
+const card=(a,i)=>`<div class="i"><div data-a="${i}"><b>${esc(a.t)}</b><br>${esc(a.s)}<br>📅 ${esc(a.d)}${a.d==day()?' (النهارده)':''}</div>${contact(a.p)}</div>`;
+box.innerHTML=(now.length?`<h3>🔔 متابعات (${now.length})</h3>`+now.map(card).join(''):'')+(late.length?`<h3>⚠️ متأخرة (${late.length})</h3>`+late.map((a,i)=>card(a,now.length+i)).join(''):'');
+box.querySelectorAll('[data-a]').forEach(e=>e.onclick=()=>all[e.dataset.a].f())}
+function followForm(code,result){const c=C.find(x=>x.code==code),done=result=='وافق'||result=='رفض';
+$('#m').innerHTML=`<button id="bk">رجوع</button><h3>${esc(c.name)}: ${result}</h3><form id="f"><label>التقرير<textarea name="note" rows="4" ${result=='مردش'?'':'required'}></textarea></label>${done?'':inp('next','ميعاد المتابعة الجاي',day(result=='مردش'?1:7),'date')}<button class="p">حفظ</button></form>`;
+$('#bk').onclick=()=>show(code);$('#f').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('.p');b.disabled=true;try{const r=await api('f_add',{code,result,...Object.fromEntries(new FormData(e.target))});c.follow=r.follow;if(result=='وافق')alert('اتسجل. الأدمن يغير حالة العميل من ملفه');show(code)}catch(x){fail(x);b.disabled=false}}}
+function ics(c){const d=c.follow.replace(/-/g,''),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Vitrix//AR','BEGIN:VEVENT','UID:'+c.code+d,'DTSTAMP:'+d+'T000000Z','DTSTART;VALUE=DATE:'+d,'SUMMARY:متابعة '+c.name+' '+c.code,'BEGIN:VALARM','TRIGGER:PT9H','ACTION:DISPLAY','DESCRIPTION:متابعة','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n')],{type:'text/calendar'}));a.download=c.code+'.ics';a.click()}
+function followBox(code){const c=C.find(x=>x.code==code),h=$('#m h2');if(!h||!(LEAD.includes(c.status)||c.follow))return;
+if(LEAD.includes(c.status))['#rn','#re','#lb'].forEach(i=>$(i)?.remove());
+let d={};try{d=JSON.parse(c.inst||'{}')}catch(e){}
+h.insertAdjacentHTML('afterend',`<div class="i">${c.follow?'📅 المتابعة الجاية: '+esc(c.follow):'مفيش ميعاد متابعة'}${(INST[c.ctype]||[]).map(([k,l])=>kv(l,d[k])).join('')}</div><div class="r">${['تقرير متابعة','مردش','طلب ميعاد','وافق','رفض'].map(x=>`<button data-fr="${x}">${x}</button>`).join('')}</div>${c.follow?'<button id="cal">➕ ضيف الميعاد للتقويم</button>':''}<div id="fh"></div>`);
+document.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>followForm(code,b.dataset.fr));if($('#cal'))$('#cal').onclick=()=>ics(c);
+const box=$('#fh');api('f_list',{code}).then(L=>box.innerHTML=L.map(f=>`<div class="i">${esc(f.date)} - ${esc(f.result)} (${esc(f.by)})<br>${esc(f.note)}</div>`).join('')).catch(()=>{})}
+const SH2=show;show=code=>{SH2(code);followBox(code)};
 KEY?(T?techForm():pubView()):(T?load():login());
 </script></body></html>
