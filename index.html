@@ -29,7 +29,7 @@ const sel=(n,v,o)=>`<select name="${n}">${o.map(x=>`<option${x==v?' selected':''
 const inp=(n,l,v,t='text')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}"></label>`;
 function edit(code,pre,after){const c=C.find(x=>x.code==code)||pre||{status:'صيانة',billing:'شهري',wMonths:12};
 $('#m').innerHTML=`<form id="f">${inp('name','اسم العميل',c.name)+inp('phones','أرقام التليفون',c.phones)+inp('address','العنوان',c.address)+inp('location','لينك اللوكيشن',c.location,'url')}
-الحالة${sel('status',c.status,['صيانة','ضمان','متوقف',...(can('d')?['ملغي']:[])])}نظام الدفع${sel('billing',c.billing,['شهري','سنوي','ضمان'])}
+الحالة${sel('status',c.status,U.admin?STG:code?[c.status]:STG.slice(0,5))}نظام الدفع${sel('billing',c.billing,['شهري','سنوي','ضمان'])}
 ${can('m')?inp('price','سعر الصيانة (للشهر، أو للسنة لو سنوي)',c.price,'number')+inp('balance','رصيد سابق (مديونية)',c.balance,'number'):''}${inp('mStart','تاريخ بداية عقد الصيانة',c.mStart,'date')+inp('wStart','بداية الضمان',c.wStart,'date')+inp('wMonths','مدة الضمان بالشهور',c.wMonths,'number')}<label>ملاحظات<textarea name="notes">${esc(c.notes)}</textarea></label><button class="p">حفظ</button><button type="button" onclick="home()">رجوع</button></form>`;
 $('#f').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('.p'),client={...Object.fromEntries(new FormData(e.target)),code:code||''};client.phones=client.phones.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));b.disabled=true;
 const send=async force=>{const s=await api('save',{client,force});const i=C.findIndex(x=>x.code==s.code);i<0?C.push(s):C[i]=s;if(after)await after(s).catch(fail);show(s.code)};
@@ -38,7 +38,7 @@ async function users(){let L;try{L=await api('users')}catch(x){return fail(x)}
 $('#m').innerHTML='<button onclick="home()">رجوع</button><button class="p" id="n">مستخدم جديد</button>'+L.map((u,i)=>`<div class="i" data-i="${i}">${esc(u.name)} ${u.admin?'(أدمن)':''} ${u.active?'':'(موقوف)'}</div>`).join('');
 $('#n').onclick=()=>userForm({active:true,perms:{}});document.querySelectorAll('[data-i]').forEach(d=>d.onclick=()=>userForm(L[d.dataset.i]))}
 const chk=(n,l,on)=>`<label class="k"><input type="checkbox" name="${n}"${on?' checked':''}>${l}</label>`;
-function userForm(u){$('#m').innerHTML=`<form id="f">${inp('name','اسم المستخدم',u.name)+inp('pass',u.id?'باسورد جديد (سيبه فاضي لو مش هتغيره)':'الباسورد',''  )}${chk('admin','أدمن (كل الصلاحيات)',u.admin)+chk('active','الحساب شغال',u.active)}
+function userForm(u){$('#m').innerHTML=`<form id="f">${inp('name','اسم المستخدم',u.name)+inp('pass',u.id?'كود دخول جديد (سيبه فاضي لو مش هتغيره)':'الباسورد',''  )}${chk('admin','أدمن (كل الصلاحيات)',u.admin)+chk('active','الحساب شغال',u.active)}
 ${Object.entries(SEC).map(([s,n])=>`<div class="i"><b>${n}</b><br>${Object.entries(LV).map(([k,l])=>chk(s+'.'+k,l,(u.perms[s]||{})[k])).join('')}</div>`).join('')}<button class="p">حفظ</button><button type="button" onclick="users()">رجوع</button></form>`;
 $('#f').onsubmit=async e=>{e.preventDefault();const f=e.target.elements,perms={};for(const s in SEC){perms[s]={};for(const k in LV)perms[s][k]=f[s+'.'+k].checked;if(perms[s].e||perms[s].d||perms[s].m)perms[s].v=true}
 try{await api('saveUser',{user:{id:u.id,name:f.name.value.trim(),pass:f.pass.value,admin:f.admin.checked,active:f.active.checked,perms}});users()}catch(x){fail(x)}}}
@@ -479,5 +479,38 @@ const url=cv.toDataURL('image/png');
 $('#m').innerHTML=`<div class="np"><button id="bk">رجوع</button><button class="p" id="dl">⬇️ تحميل ملف الليزر</button></div><div id="doc"><img src="${url}" style="width:100%"></div>`;
 $('#bk').onclick=()=>show(code);$('#dl').onclick=()=>{const a=document.createElement('a');a.href=url;a.download=code+'-'+l.label+'.png';a.click()}}
 const SH0=show;show=code=>{SH0(code);liftsBox(code)};
+const STG=['معاينة','متابعة','تركيب','صيانة','ضمان','متوقف','ملغي'];
+login=()=>{$('#nav').innerHTML='';$('#m').innerHTML='<form id="f"><input name="p" type="password" placeholder="كود الدخول" autocomplete="current-password" required><button class="p">دخول</button></form>';
+$('#f').onsubmit=async e=>{e.preventDefault();try{const d=await api('login',{pass:e.target.p.value.trim()});T=localStorage.vxt=d.token;U=d.user;KEY?techForm():load()}catch(x){fail(x)}}};
+const norm=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase().trim();
+let SS=[],DD=[];
+home=()=>{if(!C.length&&!window.homeDone){window.homeDone=1;return load()}
+$('#nav').innerHTML=(ok('cards','v')||ok('collections','v')?'<button onclick="boardPage()">صيانات الشهر</button> ':'')+(ok('estimates','v')||ok('contracts','v')||ok('invoices','v')?'<button onclick="docsPage()">المقايسات والعقود</button> ':'')+(sp('v')?'<button onclick="surveys()">المعاينات</button> ':'')+(U.admin?'<button onclick="users()">المستخدمين</button> ':'')+'<button onclick="logout()">خروج</button>';
+$('#m').innerHTML=`<input id="q" type="search" placeholder="🔍 اكتب الاسم أو التليفون أو الكود"><div id="l"></div>${can('e')?'<button class="p" onclick="edit()">عميل جديد</button>':''}<button id="sum">📊 ملخص النهارده</button><div id="dash"></div>`;
+$('#q').oninput=find;$('#sum').onclick=e=>{e.target.remove();loadDash()};
+Promise.allSettled([sp('v')?api('s_list'):[],ok('estimates','v')&&ok('estimates','m')?api('d_list'):[]]).then(([a,b])=>{SS=a.value||[];DD=b.value||[];if($('#q'))find()})};
+function find(){const q=norm($('#q').value),box=$('#l');if(q.length<2){box.innerHTML='';return}
+const hit=(...a)=>norm(a.join(' ')).includes(q),nums=s=>norm(s).match(/\d{8,}/g)||[],R=[];
+C.filter(c=>hit(c.code,c.name,c.phones)).forEach(c=>R.push({t:c.name,s:c.code+' | '+c.status,f:()=>show(c.code)}));
+SS.filter(s=>hit(s.name,s.phones)&&!C.some(c=>c.code==s.clientCode||nums(c.phones).some(n=>nums(s.phones).includes(n)))).forEach(s=>R.push({t:s.name,s:'معاينة '+(s.type||'')+' | '+(s.status||''),f:()=>surveyCard(s)}));
+DD.filter(d=>d.kind=='مقايسة'&&!/^VX-/.test(d.client)&&hit(d.client)).forEach(d=>R.push({t:d.client,s:'مقايسة رقم '+d.no+' | '+d.status,f:()=>{D=DD;view(d.id)}}));
+box.innerHTML=R.slice(0,30).map((r,i)=>`<div class="i" data-i="${i}"><b>${esc(r.t)}</b><br>${esc(r.s)}</div>`).join('')||'<p>مفيش نتيجة.</p>';
+box.querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>R[e.dataset.i].f())}
+function surveyCard(s){$('#m').innerHTML=`<button onclick="home()">رجوع</button><h2>${esc(s.name)}</h2>${kv('الحالة','معاينة - '+(s.status||''))+kv('التليفونات',s.phones)+kv('العنوان',s.address)}<button id="op">فتح المعاينة</button>${U.admin?`<label>انقل العميل إلى${sel('to','',['اختار…',...STG.slice(1,5)])}</label>`:''}`;
+$('#op').onclick=()=>{S=SS;sform(s.id)};const m=$('[name=to]');if(!m)return;
+m.onchange=async()=>{const st=m.value;if(!STG.includes(st)||!confirm('تنقل العميل إلى '+st+'؟'))return;m.disabled=true;
+try{const c=await api('save',{client:{name:s.name,phones:s.phones,address:s.address,location:s.location,status:st,billing:st=='ضمان'?'ضمان':'شهري',wMonths:12}});C.push(c);
+await api('s_save',{survey:{...s,clientCode:c.code},force:true});s.clientCode=c.code;show(c.code)}catch(x){fail(x);m.disabled=false}}}
+function actions(code){const h=$('#m h2'),c=C.find(x=>x.code==code);if(!h)return;
+h.insertAdjacentHTML('afterend',(U.admin?`<label>حالة العميل${sel('st',c.status,STG)}</label>`:'')+(ok('cards','e')?'<button class="p" id="rn">📝 تقرير متابعة جديد</button><button id="re">✏️ تعديل آخر تقرير</button>':''));
+const m=$('[name=st]');if(m)m.onchange=async()=>{const st=m.value,today=new Date().toLocaleDateString('en-CA');if(!confirm('تغير الحالة إلى '+st+'؟')){m.value=c.status;return}
+const n={...c,status:st};if(st=='صيانة'){if(!n.mStart)n.mStart=today;if(n.billing=='ضمان')n.billing='شهري'}if(st=='ضمان'){if(!n.wStart)n.wStart=today;n.billing='ضمان'}
+try{Object.assign(c,await api('save',{client:n,force:true}));show(code)}catch(x){fail(x);m.value=c.status}};
+if($('#rn'))$('#rn').onclick=()=>report(code);
+if($('#re'))$('#re').onclick=async()=>{try{const v=(await api('b_hist',{code})).filter(v=>v.status!='عطل').pop();v?report(code,v):alert('مفيش تقرير قديم')}catch(x){fail(x)}}}
+async function report(code,v){let L=[];try{L=await api('l_list',{code})}catch(e){}
+$('#m').innerHTML=`<button id="bk">رجوع</button><h3>${v?'تعديل تقرير '+esc(v.date):'تقرير متابعة جديد'}</h3><form id="f">${!v&&L.length?`<label>الأسانسير<select name="lift">${L.map(l=>`<option value="${esc(l.id)}">${esc(l.label)}</option>`).join('')}</select></label>`:''}${inp('tech','اسم اللي عمل الصيانة',v?v.tech:'')}<label>ملاحظات التقرير<textarea name="note" rows="6" required>${esc(v?v.note:'')}</textarea></label><button class="p">حفظ</button></form>`;
+$('#bk').onclick=()=>show(code);$('#f').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('.p');b.disabled=true;try{await api('r_save',{code,id:v?v.id:'',...Object.fromEntries(new FormData(e.target))});show(code)}catch(x){fail(x);b.disabled=false}}}
+const SH1=show;show=code=>{SH1(code);actions(code)};
 KEY?(T?techForm():pubView()):(T?load():login());
 </script></body></html>
