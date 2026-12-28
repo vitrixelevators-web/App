@@ -544,12 +544,17 @@ function followForm(code,result){const c=C.find(x=>x.code==code),done=result=='�
 $('#m').innerHTML=`<button id="bk">رجوع</button><h3>${esc(c.name)}: ${result}</h3><form id="f"><label>التقرير<textarea name="note" rows="4" ${result=='مردش'?'':'required'}></textarea></label>${done?'':inp('next','ميعاد المتابعة الجاي',day(result=='مردش'?1:7),'date')}<button class="p">حفظ</button></form>`;
 $('#bk').onclick=()=>show(code);$('#f').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('.p');b.disabled=true;try{const r=await api('f_add',{code,result,...Object.fromEntries(new FormData(e.target))});c.follow=r.follow;if(result=='وافق')alert('اتسجل. الأدمن يغير حالة العميل من ملفه');show(code)}catch(x){fail(x);b.disabled=false}}}
 function ics(c){const d=c.follow.replace(/-/g,''),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Vitrix//AR','BEGIN:VEVENT','UID:'+c.code+d,'DTSTAMP:'+d+'T000000Z','DTSTART;VALUE=DATE:'+d,'SUMMARY:متابعة '+c.name+' '+c.code,'BEGIN:VALARM','TRIGGER:PT9H','ACTION:DISPLAY','DESCRIPTION:متابعة','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n')],{type:'text/calendar'}));a.download=c.code+'.ics';a.click()}
-function followBox(code){const c=C.find(x=>x.code==code),h=$('#m h2');if(!h||!(LEAD.includes(c.status)||c.follow))return;
+function followBox(code){const c=C.find(x=>x.code==code),h=$('#m h2');if(!h)return;
 if(LEAD.includes(c.status))['#rn','#re','#lb'].forEach(i=>$(i)?.remove());
 let d={};try{d=JSON.parse(c.inst||'{}')}catch(e){}
-h.insertAdjacentHTML('afterend',`<div class="i">${c.follow?'📅 المتابعة الجاية: '+esc(c.follow):'مفيش ميعاد متابعة'}${(INST[c.ctype]||[]).map(([k,l])=>kv(l,d[k])).join('')}</div><div class="r">${['تقرير متابعة','مردش','طلب ميعاد','وافق','رفض'].map(x=>`<button data-fr="${x}">${x}</button>`).join('')}</div>${c.follow?'<button id="cal">➕ ضيف الميعاد للتقويم</button>':''}<div id="fh"></div>`);
+h.insertAdjacentHTML('afterend',`<div class="i">${c.follow?'📅 المتابعة الجاية: '+esc(c.follow):'مفيش ميعاد متابعة'}${(INST[c.ctype]||[]).map(([k,l])=>kv(l,d[k])).join('')}</div><div class="r">${['تقرير متابعة','مردش','طلب ميعاد','وافق','رفض'].map(x=>`<button data-fr="${x}">${x}</button>`).join('')}</div>${c.follow?'<button id="cal">➕ ضيف الميعاد للتقويم</button>':''}<h3>سجل المتابعات من الأول</h3><div id="fh">جاري التحميل…</div>`);
 document.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>followForm(code,b.dataset.fr));if($('#cal'))$('#cal').onclick=()=>ics(c);
-const box=$('#fh');api('f_list',{code}).then(L=>box.innerHTML=L.map(f=>`<div class="i">${esc(f.date)} - ${esc(f.result)} (${esc(f.by)})<br>${esc(f.note)}</div>`).join('')).catch(()=>{})}
+history_(code)}
+async function history_(code){const box=$('#fh');
+const key=t=>{const m=String(t).match(/^(\d\d)\/(\d\d)\/(\d{4}),? *(.*)$/);return m?`${m[3]}-${m[2]}-${m[1]} ${m[4]}`:String(t)};
+const old=[];SS.filter(s=>s.clientCode==code).forEach(s=>JSON.parse(s.calls||'[]').forEach(x=>old.push({k:key(x.at),by:x.by,r:'متابعة معاينة',n:x.text})));
+try{const L=await api('f_list',{code}),A=old.concat(L.map(f=>({k:f.date+' '+f.time,by:f.by,r:f.result,n:f.note}))).sort((a,b)=>a.k.localeCompare(b.k));
+box.innerHTML=A.map((f,i)=>`<div class="i"><b>${i+1}. ${esc(f.r)}</b><br>${esc(f.k)} - ${esc(f.by)}<br>${nl(f.n)}</div>`).join('')||'<p>لسه مفيش تقارير.</p>'}catch(e){box.textContent='السجل ما اتحملش: '+e.message}}
 const SH2=show;show=code=>{SH2(code);followBox(code)};
 KEY?(T?techForm():pubView()):(T?load():login());
 </script></body></html>
